@@ -1,80 +1,55 @@
-# Minason Wisp server — Enzonic Node.js Hosting
+# Minason Wisp server — Enzonic Deploy
 
-This version is packaged for Enzonic's **Node.js Hosting / node.js generic** service. It is not the Docker/VPS version.
+This is a Node.js Wisp v1 relay for Minason Web. It is a persistent Node.js server, not a static website. The free Enzonic Deploy tier may sleep when idle, so it is suitable for testing but uninterrupted availability is not guaranteed.
 
-## 1. Create the Enzonic server
+## Enzonic Deploy
 
-1. Open https://www.enzonic.com/nodejs and choose **Deploy free**.
-2. In the Enzonic panel, create a **Node.js** server. If asked for a runtime/template, choose **node.js generic**.
-3. Choose the Free plan (availability may vary) and a region. Do not choose the separate serverless **Enzonic Deploy** product.
-4. Once the server exists, open its **Files** or web file manager.
+1. Import this GitHub repository using **Import from GitHub**. Do not use the static ZIP upload option.
+2. Choose the **Node.js** framework, Node.js 22.x, root directory `./`, install command `npm install`, and no separate build command.
+3. The package start script is `npm start` (runs `node server.mjs`). If Enzonic asks for a main file instead, use `server.mjs`.
+4. Add the environment variable `WISP_TOKEN` with a random value of at least 32 characters. Keep it private and do not put it in GitHub or the browser app.
+5. Optional: set `ALLOWED_ORIGINS` to a comma-separated list of exact HTTPS origins allowed to request browser sessions. By default this server allows:
+   - `https://minason.online`
+   - `https://www.minason.online`
+   - `https://minason-web-v1.slimjimcommenter.workers.dev`
+6. Deploy and check `https://YOUR-ENZONIC-HOST/health`. It should return `ok`.
 
-Enzonic's Node.js hosting instructions say the application should listen on the assigned `SERVER_PORT`, bind to `0.0.0.0`, and can be uploaded through its file manager/SFTP or connected to a Git repository.
+Enzonic supplies the listening port through `PORT` or `SERVER_PORT`; the app binds to `0.0.0.0`.
 
-## 2. Upload the project
+## Connect Minason Web without publishing the permanent token
 
-1. Extract this ZIP on your computer.
-2. Upload the **contents** of the `minason-wisp-enzonic` folder to the server's application/root folder. `package.json`, `server.mjs`, and `verify.mjs` should be directly in that folder, not nested inside another folder.
-3. In the server's startup settings, set the start command to:
+The public Minason Web v2 app has a **Settings → Connection → Use Minason Wisp** option. It calls:
 
-   ```sh
-   npm start
-   ```
-
-4. If the panel has an install/dependency command, use:
-
-   ```sh
-   npm install
-   ```
-
-   The package manager must install the dependencies from `package.json`.
-
-## 3. Set the private token
-
-In the server's **Environment Variables** settings, add:
-
-- Name: `WISP_TOKEN`
-- Value: a randomly generated string of at least 32 characters (letters, numbers, `_` and `-` only)
-
-On Windows PowerShell, you can generate one with:
-
-```powershell
-([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
+```http
+POST https://minason-wisp-server.enzonic.dev/session
 ```
 
-Copy the generated value into the `WISP_TOKEN` environment variable. Do not publish it in a public repository or share it. The token is part of the Wisp URL and anyone who has it can use the service.
+The server checks the request Origin against `ALLOWED_ORIGINS`, applies a basic session-issue rate limit, and returns a random browser ticket valid for five minutes. The browser uses the temporary WebSocket path `/wisp-session/<ticket>/`. The ticket is bound to the same Origin, kept only in browser memory, and refreshed before expiry.
 
-Enzonic supplies `SERVER_PORT`; the application reads it automatically. Do not hard-code your own port.
+The permanent `WISP_TOKEN` stays in Enzonic's environment variables. The browser source contains only the public server hostname, not the permanent token. A temporary ticket may still be visible in DevTools while a WebSocket is connected; the browser must possess that short-lived ticket to establish the connection. This protects the long-lived server credential, but it does not make a public shared relay private—visitors using Minason Web can use the shared relay subject to the server's limits.
 
-## 4. Start and get the URL
+## Private/manual verification
 
-1. Save the settings and start/restart the server.
-2. Check the console logs. It should say `Minason Wisp server listening...`.
-3. Open the server's public subdomain over HTTPS and add `/health`. It should return `ok`.
-4. The Wisp endpoint path is `/wisp/<your-token>/`.
-
-Use the secure WebSocket form if Enzonic gives your server an HTTPS-enabled public hostname:
+For an owner-side manual test, the server also retains the direct private route:
 
 ```text
-wss://YOUR-ENZONIC-HOST/wisp/YOUR_TOKEN/
+wss://YOUR-ENZONIC-HOST/wisp/YOUR_WISP_TOKEN/
 ```
 
-Replace the hostname and token with the values from your Enzonic panel. Do not use the `http://` health-check URL as the Wisp endpoint.
-
-## 5. Verify the actual Wisp handshake
-
-A successful HTTP 101 response by itself is not enough. After dependencies are installed, run this from a Node.js command line on your own computer (or the host console, if it supports commands):
+Do not paste this direct URL into a public website. Run the existing verifier from a local checkout:
 
 ```sh
-npm run verify -- wss://YOUR-ENZONIC-HOST/wisp/YOUR_TOKEN/
+npm install
+npm run verify -- wss://YOUR-ENZONIC-HOST/wisp/YOUR_WISP_TOKEN/
 ```
 
-It should print `PASS` after receiving the Wisp v1 initial frame. Then enter the WSS URL into Minason's Wisp setting.
+A passing result confirms the Wisp v1 initial CONTINUE frame. Minason Web's managed option uses the temporary `/session` ticket flow instead.
 
-## Notes
+## Relay restrictions
 
-- The server is configured for Wisp v1, matching Minason's legacy `_t77` transport.
-- It requires the private token and only allows outbound destination ports 80 and 443. Private/loopback IP destinations and direct-IP destinations are disabled.
-- The application uses the port assigned by Enzonic and binds to `0.0.0.0`.
-- Enzonic's free Node.js service is advertised as always-on, with 512 MB RAM, 50% CPU and 10 GB storage, subject to availability. Confirm that the public hostname supports secure WebSocket (`wss://`) upgrades before relying on it.
-- Use this only on networks and for destinations where you have permission. Do not use it to bypass school, workplace, or other network rules.
+- Wisp v1, compatible with Minason Web's STomp transport.
+- Outbound TCP/UDP destination ports are limited to 80 and 443.
+- Direct-IP, private-IP, and loopback destinations are disabled.
+- Stream limits are 64 total and 8 per host.
+- The server uses the Enzonic-assigned port and listens on `0.0.0.0`.
+- Use the relay only for destinations and networks where you have permission. Do not use it to bypass school, workplace, or other network rules.
