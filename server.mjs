@@ -18,6 +18,7 @@ const DEFAULT_ORIGINS = [
   'https://minason.online',
   'https://www.minason.online',
   'https://minason-web-v1.slimjimcommenter.workers.dev',
+  'https://minasonchicabison.github.io',
 ];
 const allowedOrigins = new Set(
   (process.env.ALLOWED_ORIGINS || DEFAULT_ORIGINS.join(','))
