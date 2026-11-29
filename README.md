@@ -12,6 +12,7 @@ This is a Node.js Wisp v1 relay for Minason Web. It is a persistent Node.js serv
    - `https://minason.online`
    - `https://www.minason.online`
    - `https://minason-web-v1.slimjimcommenter.workers.dev`
+   - `https://minasonchicabison.github.io`
 6. Deploy and check `https://YOUR-ENZONIC-HOST/health`. It should return `ok`.
 
 Enzonic supplies the listening port through `PORT` or `SERVER_PORT`; the app binds to `0.0.0.0`.
